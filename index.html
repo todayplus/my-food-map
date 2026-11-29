@@ -37,7 +37,7 @@ header p{margin:6px 0 0;font-size:15px;opacity:.92}
 .prov.on{fill:light-dark(#fbe3dc,#3a221c)}
 .plab{fill:var(--mute);font-weight:700;text-anchor:middle;pointer-events:none}
 .pin{stroke:var(--bg);cursor:pointer}
-.pin.f{fill:var(--red)}.pin.c{fill:var(--cafe)}.pin.b{fill:var(--bar)}.pin.v{opacity:.35}
+.pin.j{fill:light-dark(#f4a796,#8a3a2c);stroke:var(--red)}.pin.f{fill:var(--red)}.pin.c{fill:var(--cafe)}.pin.b{fill:var(--bar)}.pin.v{opacity:.35}
 .sel{fill:none;stroke:var(--ink);pointer-events:none}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 20px/1 sans-serif;cursor:pointer}
@@ -98,6 +98,8 @@ header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{po
 .gate button{min-height:52px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px "Noto Sans KR",sans-serif;cursor:pointer}.gate button:disabled{opacity:.6}
 .gate .err{color:var(--redd);font-weight:500;min-height:1.4em}
 .bk{display:flex;gap:8px;flex-wrap:wrap}.bk button,.bk label{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}.bk input{display:none}
+.menu{margin:5px 0 0;font-size:15px;font-weight:500}
+.jinfo{margin:6px 0 0;padding:7px 10px;border-left:3px solid var(--red);background:var(--chip);border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.5;display:grid;gap:1px}.jinfo b{font-weight:700}.jinfo .apx{color:var(--mute)}
 .empty{padding:40px 0;text-align:center;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
@@ -117,7 +119,7 @@ header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{po
   <section class="mapcol" aria-label="지도">
     <div class="map" id="map">
       <svg id="svg" viewBox="0 0 1000 1073" aria-label="맛집 위치 지도"><g id="gp"></g><g id="gl"></g><g id="gpin"></g><circle id="ring" class="sel" r="0"/></svg>
-      <div class="legend"><span><i style="background:var(--red)"></i>음식점</span><span><i style="background:var(--cafe)"></i>카페</span><span><i style="background:var(--bar)"></i>술집</span></div>
+      <div class="legend"><span><i style="background:var(--red)"></i>음식점</span><span><i style="background:var(--cafe)"></i>카페</span><span><i style="background:var(--bar)"></i>술집</span><span><i style="background:light-dark(#f4a796,#8a3a2c);box-shadow:inset 0 0 0 1.5px var(--red)"></i>전현무계획(미저장)</span></div>
       <div class="zoom"><button id="zi" aria-label="확대">+</button><button id="zo" aria-label="축소">−</button><button id="zf" class="t" aria-label="결과에 맞추기">맞춤</button></div>
       <div class="pop" id="pop" hidden></div>
     </div>
@@ -150,7 +152,7 @@ header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{po
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const NS='http://www.w3.org/2000/svg';
-const REG_ORDER=['서울','경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주'];
+const REG_ORDER=['서울','경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주','해외'];
 const CLS={'음식점':'f','카페':'c','술집':'b'};
 let P=[],M=null,view=[],shown=50,sel=null,vb={x:0,y:0,w:1000,h:1073},full=null;
 const st={list:'all',q:'',reg:'',sgg:'',tv:'',sort:'new',hidev:false,onlyv:false,onlym:false};
@@ -172,16 +174,16 @@ async function saveNote(id,patch){if(busy.has(id)){toast('저장 중이에요. �
 const refresh=()=>{filter({fit:false,keep:true})};
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1600)};
 const X=p=>(p.x-M.proj.lon0)*M.proj.k*M.proj.s, Y=p=>(M.proj.lat1-p.y)*M.proj.s;
-const links=p=>({nv:'https://map.naver.com/p/entry/place/'+encodeURIComponent(p.id),kk:'https://map.kakao.com/link/map/'+encodeURIComponent(p.n)+','+p.y+','+p.x,gg:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+p.a)});
+const links=p=>p.jo?{nv:'https://map.naver.com/p/search/'+encodeURIComponent(p.n+' '+p.a),kk:'https://map.kakao.com/link/search/'+encodeURIComponent(p.n),gg:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+p.a)}:({nv:'https://map.naver.com/p/entry/place/'+encodeURIComponent(p.id),kk:'https://map.kakao.com/link/map/'+encodeURIComponent(p.n)+','+p.y+','+p.x,gg:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+p.a)});
 
 function setVB(){const s=$('svg');s.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);const r=$('map').getBoundingClientRect();const sc=Math.min(r.width/vb.w,r.height/vb.h)||1;const pr=Math.max(3.2,Math.min(6,r.width/170))/sc;for(const c of $('gpin').children)c.setAttribute('r',pr);$('gpin').setAttribute('stroke-width',pr*.35);$('ring').setAttribute('r',sel?pr*2.2:0);$('ring').setAttribute('stroke-width',pr*.5);$('gp').setAttribute('stroke-width',1/sc);const fs=13/sc;for(const t of $('gl').children)t.setAttribute('font-size',fs);$('gl').style.display=vb.w>520?'':'none'}
-function fit(list){const pts=list.length?list:P;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){const x=X(p),y=Y(p);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}let w=Math.max(x1-x0,24),h=Math.max(y1-y0,24);const cx=(x0+x1)/2,cy=(y0+y1)/2;const r=$('map').getBoundingClientRect();const a=(r.width||1)/(r.height||1);w*=1.18;h*=1.18;if(w/h<a)w=h*a;else h=w/a;vb={x:cx-w/2,y:cy-h/2,w,h};setVB()}
+function fit(list){let pts=list.filter(p=>p.x!=null);if(!pts.length)pts=P.filter(p=>p.x!=null);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){const x=X(p),y=Y(p);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}let w=Math.max(x1-x0,24),h=Math.max(y1-y0,24);const cx=(x0+x1)/2,cy=(y0+y1)/2;const r=$('map').getBoundingClientRect();const a=(r.width||1)/(r.height||1);w*=1.18;h*=1.18;if(w/h<a)w=h*a;else h=w/a;vb={x:cx-w/2,y:cy-h/2,w,h};setVB()}
 function zoomAt(f,cx,cy){cx??=vb.x+vb.w/2;cy??=vb.y+vb.h/2;const w=Math.min(Math.max(vb.w*f,8),1600),h=w*vb.h/vb.w;vb={x:cx-(cx-vb.x)*w/vb.w,y:cy-(cy-vb.y)*h/vb.h,w,h};setVB()}
 
 function drawMap(){const gp=$('gp'),gl=$('gl');gp.innerHTML=Object.entries(M.paths).map(([k,d])=>`<path class="prov" data-r="${esc(k)}" d="${esc(d)}"/>`).join('');
   gl.innerHTML='';for(const el of [...gp.children]){const b=el.getBBox();if(b.width<20&&el.dataset.r!=='세종')continue;const t=document.createElementNS(NS,'text');t.setAttribute('class','plab');t.setAttribute('x',b.x+b.width/2);t.setAttribute('y',b.y+b.height/2);t.textContent=el.dataset.r;gl.appendChild(t)}}
-function drawPins(){const g=$('gpin');g.innerHTML=view.map((p,i)=>`<circle class="pin ${CLS[p.c]||'f'}${isV(p.id)?' v':''}" data-i="${i}" cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}"><title>${esc(p.n)}</title></circle>`).join('');for(const el of $('gp').children)el.classList.toggle('on',!!st.reg&&el.dataset.r===st.reg);setVB();placeRing()}
-function placeRing(){const r=$('ring');if(sel&&view.includes(sel)){r.setAttribute('cx',X(sel));r.setAttribute('cy',Y(sel))}else r.setAttribute('cx',-999)}
+function drawPins(){const g=$('gpin');g.innerHTML=view.map((p,i)=>p.x==null?'':`<circle class="pin ${p.jo?'j':CLS[p.c]||'f'}${isV(p.id)?' v':''}" data-i="${i}" cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}"><title>${esc(p.n)}</title></circle>`).join('');for(const el of $('gp').children)el.classList.toggle('on',!!st.reg&&el.dataset.r===st.reg);setVB();placeRing()}
+function placeRing(){const r=$('ring');if(sel&&sel.x!=null&&view.includes(sel)){r.setAttribute('cx',X(sel));r.setAttribute('cy',Y(sel))}else r.setAttribute('cx',-999)}
 
 function parseQ(s){const T=[];let i=0;
   while(i<s.length){const c=s[i];if(/\s/.test(c)){i++;continue}
@@ -200,23 +202,25 @@ const HELP='검색식: <b>+</b> 또는 · <b>*</b> 그리고 · <b>!</b> 제외 
 function qMatcher(){const raw=st.q.trim(),h=$('qhint');if(!raw){h.className='qhelp';h.innerHTML=HELP;return null}
   try{const e=parseQ(raw);h.className='qhelp';h.innerHTML=HELP;return e&&(p=>{const s=hay(p);return evalQ(e,s,s.replace(/\s+/g,''))})}
   catch(err){h.className='qhelp err';h.textContent='검색식 오류: '+err+' — 입력한 글자 그대로 찾는 중';const q=raw.toLowerCase();return p=>hay(p).includes(q)}}
-const hay=p=>(p._h??=[p.n,p.a,p.m,p.c,p.l,p.r,p.g,p.tv.join(' ')].join(' ').toLowerCase())+' '+myMemo(p.id).toLowerCase();
-function filter(o={}){if(!P.length)return;const qm=qMatcher();view=P.filter(p=>(st.list==='all'||p.l===st.list)&&(!st.reg||p.r===st.reg)&&(!st.sgg||p.g===st.sgg)&&(!st.tv||(st.tv==='*'?p.tv.length:p.tv.includes(st.tv)))&&(!st.hidev||!isV(p.id))&&(!st.onlyv||isV(p.id))&&(!st.onlym||myMemo(p.id))&&(!qm||qm(p)));
-  const s=st.sort;view.sort(s==='name'?(a,b)=>a.n.localeCompare(b.n,'ko'):s==='old'?(a,b)=>a.t.localeCompare(b.t):(a,b)=>b.t.localeCompare(a.t));
+const hay=p=>(p._h??=[p.n,p.a,p.m,p.c,p.l,p.r,p.g,p.tv.join(' '),(p.mn||[]).join(' '),p.j?['시즌'+(p.j.s||''),p.j.ep,p.j.g,p.j.k,p.j.t].join(' '):''].join(' ').toLowerCase())+' '+myMemo(p.id).toLowerCase();
+function filter(o={}){if(!P.length)return;const qm=qMatcher();view=P.filter(p=>(st.list==='all'||(st.list==='jhm'?!!p.j:p.l===st.list))&&(!st.reg||p.r===st.reg)&&(!st.sgg||p.g===st.sgg)&&(!st.tv||(st.tv==='*'?p.tv.length:p.tv.includes(st.tv)))&&(!st.hidev||!isV(p.id))&&(!st.onlyv||isV(p.id))&&(!st.onlym||myMemo(p.id))&&(!qm||qm(p)));
+  const s=st.sort;view.sort(s==='name'?(a,b)=>a.n.localeCompare(b.n,'ko'):s==='old'?(a,b)=>(a.t||'9').localeCompare(b.t||'9'):(a,b)=>b.t.localeCompare(a.t));
   $('cnt').textContent=view.length.toLocaleString();$('scope').textContent=[st.reg,st.sgg,st.tv==='*'?'방송 맛집':st.tv].filter(Boolean).join(' · ');
   if(!o.keep)shown=50;renderList();drawPins();if(o.fit!==false)fit(view);if(sel&&!$('pop').hidden)pop(sel)}
 function editor(p,mm){const n=edit.text.length;return `<div class="editor"><textarea data-f="memo" maxlength="2000" aria-label="${esc(p.n)} 내 메모" placeholder="맛, 가격, 대표 메뉴, 주차, 같이 간 사람 등을 자유롭게 적어 두세요">${esc(edit.text)}</textarea><div class="acts"><button class="pri" data-act="save">저장</button><button data-act="cancel">취소</button>${mm?'<button data-act="del">메모 지우기</button>':''}<span class="dt" data-f="cnt">${n}/2000 · Ctrl+Enter 저장</span></div></div>`}
-function card(p){const L=links(p),v=isV(p.id),mm=myMemo(p.id),ed=edit&&edit.id===p.id;return `<article class="card${p===sel?' hl':''}" data-id="${esc(p.id)}"><div class="nm"><h3 data-act="go">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span>${p.tv.length?`<span class="tv">${esc(p.tv.join(' · '))}</span>`:''}</div>${p.m?`<p class="memo"><span class="lab">네이버 메모</span>${esc(p.m)}</p>`:''}<p class="ad">${esc(p.a)}</p>${ed?editor(p,mm):mm?`<div class="mynote" data-act="edit" title="눌러서 수정"><span class="lab">내 메모</span>${esc(mm)}</div>`:''}<div class="acts"${ed?' hidden':''}><button data-act="edit">${mm?'메모 수정':'메모 쓰기'}</button><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="copy">주소 복사</button><button class="vis" data-act="vis" aria-pressed="${v}">${v?'가봤어요 ✓':'가봤어요'}</button><span class="dt">${esc(p.t.replace(/-/g,'.'))} 저장</span></div></article>`}
+function card(p){const L=links(p),v=isV(p.id),mm=myMemo(p.id),ed=edit&&edit.id===p.id;return `<article class="card${p===sel?' hl':''}" data-id="${esc(p.id)}"><div class="nm"><h3 data-act="go">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span>${p.tv.length?`<span class="tv">${esc(p.tv.join(' · '))}</span>`:''}</div>${p.m?`<p class="memo"><span class="lab">네이버 메모</span>${esc(p.m)}</p>`:''}<p class="ad">${esc(p.a)}</p>${menuLine(p)}${jLine(p)}${ed?editor(p,mm):mm?`<div class="mynote" data-act="edit" title="눌러서 수정"><span class="lab">내 메모</span>${esc(mm)}</div>`:''}<div class="acts"${ed?' hidden':''}><button data-act="edit">${mm?'메모 수정':'메모 쓰기'}</button><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="copy">주소 복사</button><button class="vis" data-act="vis" aria-pressed="${v}">${v?'가봤어요 ✓':'가봤어요'}</button><span class="dt">${p.t?esc(p.t.replace(/-/g,'.'))+' 저장':'즐겨찾기에 없음'}</span></div></article>`}
+function menuLine(p){return p.mn&&p.mn.length?`<p class="menu"><span class="lab">대표 메뉴</span>${p.mn.map(esc).join(' · ')}</p>`:''}
+function jLine(p){const J=p.j;if(!J)return p.jo?'':'';const head=['전현무계획',J.s?'시즌'+J.s:'',J.ep||'',J.g?'게스트 '+J.g:'',J.k||''].filter(Boolean).join(' · ');return `<div class="jinfo"><b>${esc(head)}</b>${J.h?`<span>영업 ${esc(J.h)}</span>`:''}${J.p?`<span>가격 ${esc(J.p)}</span>`:''}${J.tel?`<span>전화 ${esc(J.tel)}</span>`:''}${J.t?`<span>${esc(J.t)}</span>`:''}${p.jo?`<span class="apx">${p.x==null?'지도 위치 정보 없음':'지도 위치는 대략적이에요'}</span>`:''}</div>`}
 function renderList(){const l=$('list');l.innerHTML=view.length?view.slice(0,shown).map(card).join(''):'<p class="empty">조건에 맞는 곳이 없어요. 필터를 줄여 보세요.</p>';const m=$('more');m.hidden=view.length<=shown;m.textContent=`더 보기 (${(view.length-shown).toLocaleString()}곳 남음)`}
-function pop(p){const e=$('pop');if(!p){e.hidden=true;return}const L=links(p);e.innerHTML=`<button class="x" aria-label="닫기">×</button><div class="nm" style="padding-right:30px"><h3 style="font-size:17px;margin:0">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span></div>${p.tv.length?`<p class="memo tv" style="margin:2px 0 0">${esc(p.tv.join(' · '))}</p>`:''}<p class="ad">${esc(p.a)}</p>${myMemo(p.id)?`<div class="mynote" style="max-height:5.4em;overflow:auto"><span class="lab">내 메모</span>${esc(myMemo(p.id))}</div>`:''}<div class="acts"><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="memo">${myMemo(p.id)?'메모 수정':'메모 쓰기'}</button><button data-act="tolist">목록에서 보기</button></div>`;e.hidden=false}
+function pop(p){const e=$('pop');if(!p){e.hidden=true;return}const L=links(p);e.innerHTML=`<button class="x" aria-label="닫기">×</button><div class="nm" style="padding-right:30px"><h3 style="font-size:17px;margin:0">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span></div>${p.tv.length?`<p class="memo tv" style="margin:2px 0 0">${esc(p.tv.join(' · '))}</p>`:''}<p class="ad">${esc(p.a)}</p>${menuLine(p)}${myMemo(p.id)?`<div class="mynote" style="max-height:5.4em;overflow:auto"><span class="lab">내 메모</span>${esc(myMemo(p.id))}</div>`:''}<div class="acts"><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="memo">${myMemo(p.id)?'메모 수정':'메모 쓰기'}</button><button data-act="tolist">목록에서 보기</button></div>`;e.hidden=false}
 function select(p,{center=false,scroll=false}={}){sel=p;placeRing();setVB();pop(p);
   for(const c of document.querySelectorAll('.card.hl'))c.classList.remove('hl');
-  if(!p)return;if(center){const w=Math.min(vb.w,60),h=w*vb.h/vb.w;vb={x:X(p)-w/2,y:Y(p)-h/2,w,h};setVB()}
+  if(!p)return;if(center&&p.x!=null){const w=Math.min(vb.w,60),h=w*vb.h/vb.w;vb={x:X(p)-w/2,y:Y(p)-h/2,w,h};setVB()}
   if(scroll){const i=view.indexOf(p);if(i>=shown){shown=i+10;renderList()}const c=document.querySelector(`.card[data-id="${CSS.escape(p.id)}"]`);if(c){c.classList.add('hl');c.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}}
 
 function fillSgg(){const s=$('sgg');if(!st.reg){s.innerHTML='<option value="">시군구 전체</option>';s.disabled=true;return}const c={};for(const p of P)if(p.r===st.reg&&p.g)c[p.g]=(c[p.g]||0)+1;s.disabled=false;s.innerHTML='<option value="">시군구 전체</option>'+Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<option value="${esc(k)}">${esc(k)} (${n})</option>`).join('')}
-function controls(){const n={all:P.length,'음식':0,'카페':0};for(const p of P)n[p.l]++;
-  $('seg').innerHTML=[['all','전체'],['음식','음식'],['카페','카페']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${st.list===k}">${t} ${n[k].toLocaleString()}</button>`).join('');
+function controls(){const n={all:P.length,'음식':0,'카페':0,jhm:0};for(const p of P){n[p.l]=(n[p.l]||0)+1;if(p.j)n.jhm++}
+  $('seg').innerHTML=[['all','전체'],['음식','음식'],['카페','카페'],['jhm','전현무계획']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${st.list===k}">${t} ${n[k].toLocaleString()}</button>`).join('');
   const rc={};for(const p of P)rc[p.r]=(rc[p.r]||0)+1;$('reg').innerHTML='<option value="">전국</option>'+REG_ORDER.filter(r=>rc[r]).map(r=>`<option value="${r}">${r} (${rc[r]})</option>`).join('');
   const tc={};let any=0;for(const p of P){if(p.tv.length)any++;for(const t of p.tv)tc[t]=(tc[t]||0)+1}
   const top=Object.entries(tc).filter(([,v])=>v>=3).sort((a,b)=>b[1]-a[1]);
@@ -263,8 +267,8 @@ $('zi').onclick=()=>zoomAt(.6);$('zo').onclick=()=>zoomAt(1/.6);$('zf').onclick=
   const ro=new ResizeObserver(()=>{if(full)setVB()});ro.observe($('map'))}
 
 function start(p,m){P=p;M=m;full=true;
-  const nf=P.filter(x=>x.l==='음식').length,nc=P.length-nf;const last=P.reduce((a,b)=>a.t>b.t?a:b).t;
-  $('sub').textContent=`네이버지도 즐겨찾기 · 음식 ${nf.toLocaleString()}곳 · 카페 ${nc}곳 · 마지막 저장 ${last.replace(/-/g,'.')}`;
+  const nf=P.filter(x=>x.l==='음식').length,nc=P.filter(x=>x.l==='카페').length,nj=P.filter(x=>x.j).length;const last=P.reduce((a,b)=>a.t>b.t?a:b).t;
+  $('sub').textContent=`네이버지도 즐겨찾기 · 음식 ${nf.toLocaleString()}곳 · 카페 ${nc}곳 · 전현무계획 ${nj}곳 · 마지막 저장 ${last.replace(/-/g,'.')}`;
   $('gate').hidden=true;drawMap();controls();filter()}
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),tob64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const encP=fetch('data.enc.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
