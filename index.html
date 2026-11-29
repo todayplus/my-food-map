@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#c8321c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="내 맛집">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>내 맛집 지도</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -79,7 +87,9 @@ label.ck input{width:20px;height:20px;accent-color:var(--red)}
 .acts .pri{background:var(--red);border-color:var(--red);color:#fff}
 .acts button:disabled{opacity:.5}
 .status{margin:0;font-size:13.5px;color:var(--mute)}.status:empty{display:none}
-header{position:relative}.lock{position:absolute;right:max(4vw,16px);top:20px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgb(255 255 255/.6);background:transparent;color:#fff;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}
+header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{position:absolute;right:max(4vw,16px);top:max(20px,env(safe-area-inset-top));display:flex;gap:6px}.lock[hidden]{display:none}
+.offline{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:6px;background:rgb(255 255 255/.22);font-size:13px}.offline[hidden]{display:none}
+.lock{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgb(255 255 255/.6);background:transparent;color:#fff;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}
 .gate{position:fixed;inset:0;z-index:50;background:var(--red);display:grid;place-items:center;padding:20px}.gate[hidden]{display:none}
 .gate form{width:min(380px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:28px 24px;display:grid;gap:12px;box-shadow:0 20px 60px rgb(0 0 0/.25)}
 .gate h1{color:var(--red)}.gate p{margin:0;color:var(--mute)}
@@ -97,8 +107,9 @@ header{position:relative}.lock{position:absolute;right:max(4vw,16px);top:20px;mi
 <body>
 <div class="gate" id="gate"><form id="gf"><h1>내 맛집 지도</h1><p>비밀번호를 입력하세요</p><input type="password" id="pw" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호" required><label class="ck"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label><button id="gb">열기</button><p class="err" id="gerr" role="alert"></p></form></div>
 <header>
-  <button class="lock" id="lock" type="button">잠그기</button>
+  <div class="hbtn"><button class="lock" id="inst" type="button" hidden>앱 설치</button><button class="lock" id="lock" type="button">잠그기</button></div>
   <h1>내 맛집 지도</h1>
+  <span class="offline" id="offl" hidden>오프라인 · 저장된 데이터로 보는 중</span>
   <p id="sub">네이버지도 즐겨찾기 ‘음식’·‘카페’ 리스트에서 불러온 곳들</p>
 </header>
 <div class="wrap">
@@ -246,6 +257,13 @@ $('gf').addEventListener('submit',async e=>{e.preventDefault();const b=$('gb');b
   catch(err){$('gerr').textContent=err===0?'데이터 파일을 불러오지 못했어요. 새로고침해 주세요.':'비밀번호가 맞지 않아요.';$('pw').select()}
   finally{b.disabled=false;b.textContent='열기'}});
 $('lock').addEventListener('click',()=>{forgetK();location.reload()});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+{let ip=null;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!/crios|fxios/i.test(navigator.userAgent);
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('inst').hidden=false});
+  addEventListener('appinstalled',()=>{ip=null;$('inst').hidden=true;toast('홈 화면에 설치했어요')});
+  if(ios&&!standalone)$('inst').hidden=false;
+  $('inst').addEventListener('click',async()=>{if(ip){ip.prompt();try{await ip.userChoice}catch(e){}ip=null;$('inst').hidden=true}else if(ios)toast('Safari 아래쪽 공유 버튼 → ‘홈 화면에 추가’를 누르세요')});
+  const net=()=>{const o=$('offl');if(o)o.hidden=navigator.onLine};addEventListener('online',net);addEventListener('offline',net);net()}
 (async()=>{const r=getK();if(!r){$('pw').focus();return}try{const k=await crypto.subtle.importKey('raw',b64(r),'AES-GCM',true,['decrypt']);await openWith(k)}catch(e){forgetK();$('pw').focus()}})();
 $('bkx').addEventListener('click',()=>{const o={app:'my-food-map',exported:new Date().toISOString(),notes:Object.fromEntries(notes)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='내맛집_메모백업_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();toast(`메모 ${notes.size}건을 백업했어요`)});
 $('bki').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());const n=o&&o.notes;if(!n||typeof n!=='object')throw 0;let c=0;for(const [id,v] of Object.entries(n)){if(!/^[0-9A-Za-z_-]{1,40}$/.test(id)||!v)continue;const memo=String(v.memo||'').slice(0,2000),vis=!!v.visited;if(!memo&&!vis)continue;notes.set(id,{memo,visited:vis,updated:String(v.updated||'')});c++}saveLocal();refresh();toast(`메모 ${c}건을 불러왔어요`)}catch(err){toast('백업 파일을 읽지 못했어요')}});
