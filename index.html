@@ -86,6 +86,7 @@ label.ck input{width:20px;height:20px;accent-color:var(--red)}
 .acts[hidden]{display:none}
 .acts .pri{background:var(--red);border-color:var(--red);color:#fff}
 .acts button:disabled{opacity:.5}
+.qhelp{margin:-2px 0 0;font-size:13.5px;line-height:1.5;color:var(--mute)}.qhelp b{color:var(--ink);font-weight:700}.qhelp.err{color:var(--redd);font-weight:500}
 .status{margin:0;font-size:13.5px;color:var(--mute)}.status:empty{display:none}
 header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{position:absolute;right:max(4vw,16px);top:max(20px,env(safe-area-inset-top));display:flex;gap:6px}.lock[hidden]{display:none}
 .offline{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:6px;background:rgb(255 255 255/.22);font-size:13px}.offline[hidden]{display:none}
@@ -125,8 +126,9 @@ header{position:relative;padding-top:max(22px,env(safe-area-inset-top))}.hbtn{po
     <div class="ctrl">
       <div class="seg" id="seg"></div>
       <div class="row">
-        <input type="search" id="q" placeholder="가게 이름·주소·메모 검색" aria-label="검색">
+        <input type="search" id="q" placeholder="가게·주소·메모 검색 (예: 냉면+막국수)" aria-label="검색" autocomplete="off" aria-describedby="qhint">
       </div>
+      <p class="qhelp" id="qhint" aria-live="polite"></p>
       <div class="row">
         <select id="reg" aria-label="시도"></select>
         <select id="sgg" aria-label="시군구"></select>
@@ -181,7 +183,25 @@ function drawMap(){const gp=$('gp'),gl=$('gl');gp.innerHTML=Object.entries(M.pat
 function drawPins(){const g=$('gpin');g.innerHTML=view.map((p,i)=>`<circle class="pin ${CLS[p.c]||'f'}${isV(p.id)?' v':''}" data-i="${i}" cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}"><title>${esc(p.n)}</title></circle>`).join('');for(const el of $('gp').children)el.classList.toggle('on',!!st.reg&&el.dataset.r===st.reg);setVB();placeRing()}
 function placeRing(){const r=$('ring');if(sel&&view.includes(sel)){r.setAttribute('cx',X(sel));r.setAttribute('cy',Y(sel))}else r.setAttribute('cx',-999)}
 
-function filter(o={}){if(!P.length)return;const q=st.q.trim().toLowerCase();view=P.filter(p=>(st.list==='all'||p.l===st.list)&&(!st.reg||p.r===st.reg)&&(!st.sgg||p.g===st.sgg)&&(!st.tv||(st.tv==='*'?p.tv.length:p.tv.includes(st.tv)))&&(!st.hidev||!isV(p.id))&&(!st.onlyv||isV(p.id))&&(!st.onlym||myMemo(p.id))&&(!q||(p.n+' '+p.a+' '+p.m+' '+myMemo(p.id)).toLowerCase().includes(q)));
+function parseQ(s){const T=[];let i=0;
+  while(i<s.length){const c=s[i];if(/\s/.test(c)){i++;continue}
+    if('()+*!'.includes(c)){T.push({t:c});i++;continue}
+    if(c==='"'){const j=s.indexOf('"',i+1);if(j<0)throw '따옴표가 닫히지 않았어요';const v=s.slice(i+1,j).trim();if(v)T.push({t:'w',v});i=j+1;continue}
+    let j=i;while(j<s.length&&!/[\s()+*!"]/.test(s[j]))j++;T.push({t:'w',v:s.slice(i,j)});i=j}
+  if(!T.length)return null;let k=0;const pk=()=>T[k],eat=t=>{if(T[k]&&T[k].t===t){k++;return true}return false};
+  const prim=()=>{const x=pk();if(!x)throw '연산자 뒤에 검색어가 필요해요';if(eat('(')){const e=or();if(!eat(')'))throw '괄호가 닫히지 않았어요';return e}
+    if(x.t==='w'){k++;const v=x.v.toLowerCase();return{w:v,ns:v.replace(/\s+/g,'')}}throw `‘${x.t}’ 앞에 검색어가 필요해요`};
+  const not=()=>eat('!')?{not:not()}:prim();
+  const and=()=>{let l=not();for(;;){const x=pk();if(!x||x.t==='+'||x.t===')')return l;eat('*');l={and:[l,not()]}}};
+  const or=()=>{let l=and();while(eat('+'))l={or:[l,and()]};return l};
+  const e=or();if(k<T.length)throw '괄호 짝이 맞지 않아요';return e}
+const evalQ=(e,h,n)=>e.w!==undefined?(h.includes(e.w)||(!!e.ns&&n.includes(e.ns))):e.not?!evalQ(e.not,h,n):e.and?evalQ(e.and[0],h,n)&&evalQ(e.and[1],h,n):evalQ(e.or[0],h,n)||evalQ(e.or[1],h,n);
+const HELP='검색식: <b>+</b> 또는 · <b>*</b> 그리고 · <b>!</b> 제외 · <b>( )</b> 묶기 · <b>"…"</b> 붙여 찾기 · 띄어쓰기는 그리고 — 예) <b>(냉면+막국수)*강원</b>';
+function qMatcher(){const raw=st.q.trim(),h=$('qhint');if(!raw){h.className='qhelp';h.innerHTML=HELP;return null}
+  try{const e=parseQ(raw);h.className='qhelp';h.innerHTML=HELP;return e&&(p=>{const s=hay(p);return evalQ(e,s,s.replace(/\s+/g,''))})}
+  catch(err){h.className='qhelp err';h.textContent='검색식 오류: '+err+' — 입력한 글자 그대로 찾는 중';const q=raw.toLowerCase();return p=>hay(p).includes(q)}}
+const hay=p=>(p._h??=[p.n,p.a,p.m,p.c,p.l,p.r,p.g,p.tv.join(' ')].join(' ').toLowerCase())+' '+myMemo(p.id).toLowerCase();
+function filter(o={}){if(!P.length)return;const qm=qMatcher();view=P.filter(p=>(st.list==='all'||p.l===st.list)&&(!st.reg||p.r===st.reg)&&(!st.sgg||p.g===st.sgg)&&(!st.tv||(st.tv==='*'?p.tv.length:p.tv.includes(st.tv)))&&(!st.hidev||!isV(p.id))&&(!st.onlyv||isV(p.id))&&(!st.onlym||myMemo(p.id))&&(!qm||qm(p)));
   const s=st.sort;view.sort(s==='name'?(a,b)=>a.n.localeCompare(b.n,'ko'):s==='old'?(a,b)=>a.t.localeCompare(b.t):(a,b)=>b.t.localeCompare(a.t));
   $('cnt').textContent=view.length.toLocaleString();$('scope').textContent=[st.reg,st.sgg,st.tv==='*'?'방송 맛집':st.tv].filter(Boolean).join(' · ');
   if(!o.keep)shown=50;renderList();drawPins();if(o.fit!==false)fit(view);if(sel&&!$('pop').hidden)pop(sel)}
