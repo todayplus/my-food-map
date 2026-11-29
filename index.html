@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>내 맛집 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 내가 직접 모은 맛집 수첩 — 친근하고 실용적
+   IDEA: 식당 벽에 붙은 손때 묻은 전국 맛집 지도, 핀이 빼곡한
+   PICTURE: 시도 경계가 그려진 한국 지도 위 1,047개 핀, 끌어서 이동·확대
+   COLOUR and TYPE: 고추장 빨강 띠 + 흰 바탕, 커피 갈색·남색 보조 / Black Han Sans 간판 글씨 + Noto Sans KR
+   LAYOUT: 넓은 화면은 지도(왼쪽 고정)+목록, 좁은 화면은 제목→지도→필터→목록 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141110);--ink:light-dark(#1d1916,#f2ede8);--mute:light-dark(#6d655e,#a99f96);--line:light-dark(#e6e1db,#342e2a);--card:light-dark(#ffffff,#1d1917);--land:light-dark(#f2efea,#2a2421);--edge:light-dark(#c9c1b8,#4a413b);--red:#c8321c;--redd:light-dark(#a82612,#e5553d);--cafe:light-dark(#86562f,#c98d5b);--bar:light-dark(#2a5b8c,#6fa3d6);--chip:light-dark(#f4f1ed,#262120)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:22px max(4vw,16px) 18px}
+h1{font:400 clamp(32px,5vw,46px)/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:.5px}
+header p{margin:6px 0 0;font-size:15px;opacity:.92}
+.wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;max-width:1400px;margin:0 auto}
+.mapcol{position:sticky;top:0;height:100vh;padding:14px;border-right:1px solid var(--line)}
+.map{position:relative;height:100%;border-radius:14px;background:light-dark(#e7eef2,#101719);overflow:hidden;border:1px solid var(--line)}
+.map svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+.map svg.drag{cursor:grabbing}
+.prov{fill:var(--land);stroke:var(--edge);stroke-linejoin:round}
+.prov.on{fill:light-dark(#fbe3dc,#3a221c)}
+.plab{fill:var(--mute);font-weight:700;text-anchor:middle;pointer-events:none}
+.pin{stroke:var(--bg);cursor:pointer}
+.pin.f{fill:var(--red)}.pin.c{fill:var(--cafe)}.pin.b{fill:var(--bar)}.pin.v{opacity:.35}
+.sel{fill:none;stroke:var(--ink);pointer-events:none}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 20px/1 sans-serif;cursor:pointer}
+.zoom button.t{font-size:12px}
+.legend{position:absolute;left:10px;top:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.pop{position:absolute;left:10px;right:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+.pop[hidden]{display:none}
+.pop .x{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+.listcol{padding:14px max(2vw,14px) 40px}
+.ctrl{display:grid;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.chips button{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:0 14px;min-height:40px;font:500 15px "Noto Sans KR",sans-serif;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=search],select{font:16px "Noto Sans KR",sans-serif;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}
+input[type=search]{flex:1 1 220px}
+select{flex:1 1 120px}
+:focus-visible{outline:3px solid var(--redd);outline-offset:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.chips button{flex:none;min-height:36px;font-size:14px}
+.chips small{color:inherit;opacity:.65;margin-left:3px}
+label.ck{display:flex;align-items:center;gap:6px;font-size:15px;min-height:40px;cursor:pointer}
+label.ck input{width:20px;height:20px;accent-color:var(--red)}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 4px;color:var(--mute);font-size:14px}
+.sum b{color:var(--ink);font-size:17px}
+.card{padding:14px 2px;border-bottom:1px solid var(--line)}
+.card.hl{background:light-dark(#fff4f1,#2b1c18);border-radius:10px;padding-inline:10px}
+.nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.nm h3{margin:0;font-size:18px;line-height:1.3;cursor:pointer}
+.tag{font-size:12.5px;padding:1px 8px;border-radius:6px;white-space:nowrap;color:#fff}
+.tag.f{background:var(--red)}.tag.c{background:var(--cafe)}.tag.b{background:var(--bar)}
+.tv{font-size:13px;font-weight:700;color:var(--redd)}
+.ad{margin:4px 0 0;font-size:14.5px;color:var(--mute)}
+.memo{margin:2px 0 0;font-size:14px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.acts a,.acts button{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "Noto Sans KR",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.acts a.nv{border-color:#03c75a;color:light-dark(#037a38,#3ddc84)}
+.acts .vis[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.acts .dt{margin-left:auto;font-size:12.5px;color:var(--mute)}
+.more{display:block;width:100%;margin-top:14px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:500 16px "Noto Sans KR",sans-serif;cursor:pointer}
+.lab{display:inline-block;font-size:12px;font-weight:700;color:var(--mute);margin-right:6px}
+.mynote{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:light-dark(#fff6d6,#2e2814);border:1px solid light-dark(#f0dc93,#4d4220);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.editor{margin-top:8px}
+.editor textarea{display:block;width:100%;min-height:96px;resize:vertical;font:16px/1.5 "Noto Sans KR",sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--edge);background:var(--card);color:var(--ink)}
+.acts[hidden]{display:none}
+.acts .pri{background:var(--red);border-color:var(--red);color:#fff}
+.acts button:disabled{opacity:.5}
+.status{margin:0;font-size:13.5px;color:var(--mute)}.status:empty{display:none}
+header{position:relative}.lock{position:absolute;right:max(4vw,16px);top:20px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgb(255 255 255/.6);background:transparent;color:#fff;font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}
+.gate{position:fixed;inset:0;z-index:50;background:var(--red);display:grid;place-items:center;padding:20px}.gate[hidden]{display:none}
+.gate form{width:min(380px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:28px 24px;display:grid;gap:12px;box-shadow:0 20px 60px rgb(0 0 0/.25)}
+.gate h1{color:var(--red)}.gate p{margin:0;color:var(--mute)}
+.gate input[type=password]{font:20px "Noto Sans KR",sans-serif;letter-spacing:4px;min-height:52px;border:1px solid var(--edge);border-radius:12px;padding:0 14px;background:var(--bg);color:var(--ink)}
+.gate button{min-height:52px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px "Noto Sans KR",sans-serif;cursor:pointer}.gate button:disabled{opacity:.6}
+.gate .err{color:var(--redd);font-weight:500;min-height:1.4em}
+.bk{display:flex;gap:8px;flex-wrap:wrap}.bk button,.bk label{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px "Noto Sans KR",sans-serif;cursor:pointer}.bk input{display:none}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.mapcol{position:relative;height:min(58vh,520px);border-right:0;padding:10px 10px 0}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="gate" id="gate"><form id="gf"><h1>내 맛집 지도</h1><p>비밀번호를 입력하세요</p><input type="password" id="pw" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호" required><label class="ck"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label><button id="gb">열기</button><p class="err" id="gerr" role="alert"></p></form></div>
+<header>
+  <button class="lock" id="lock" type="button">잠그기</button>
+  <h1>내 맛집 지도</h1>
+  <p id="sub">네이버지도 즐겨찾기 ‘음식’·‘카페’ 리스트에서 불러온 곳들</p>
+</header>
+<div class="wrap">
+  <section class="mapcol" aria-label="지도">
+    <div class="map" id="map">
+      <svg id="svg" viewBox="0 0 1000 1073" aria-label="맛집 위치 지도"><g id="gp"></g><g id="gl"></g><g id="gpin"></g><circle id="ring" class="sel" r="0"/></svg>
+      <div class="legend"><span><i style="background:var(--red)"></i>음식점</span><span><i style="background:var(--cafe)"></i>카페</span><span><i style="background:var(--bar)"></i>술집</span></div>
+      <div class="zoom"><button id="zi" aria-label="확대">+</button><button id="zo" aria-label="축소">−</button><button id="zf" class="t" aria-label="결과에 맞추기">맞춤</button></div>
+      <div class="pop" id="pop" hidden></div>
+    </div>
+  </section>
+  <section class="listcol">
+    <div class="ctrl">
+      <div class="seg" id="seg"></div>
+      <div class="row">
+        <input type="search" id="q" placeholder="가게 이름·주소·메모 검색" aria-label="검색">
+      </div>
+      <div class="row">
+        <select id="reg" aria-label="시도"></select>
+        <select id="sgg" aria-label="시군구"></select>
+        <select id="sort" aria-label="정렬"><option value="new">최근 저장순</option><option value="old">오래된 저장순</option><option value="name">이름순</option></select>
+      </div>
+      <div class="chips" id="chips" aria-label="방송"></div>
+      <div class="row"><label class="ck"><input type="checkbox" id="hidev"> 가본 곳 숨기기</label><label class="ck"><input type="checkbox" id="onlyv"> 가본 곳만</label><label class="ck"><input type="checkbox" id="onlym"> 내 메모 있는 곳만</label></div>
+      <p class="status" id="nst" role="status"></p>
+      <div class="bk"><button type="button" id="bkx">메모 백업 받기</button><label>메모 백업 불러오기<input type="file" id="bki" accept="application/json,.json"></label></div>
+    </div>
+    <div class="sum"><span><b id="cnt">0</b>곳</span><span id="scope"></span></div>
+    <div id="list"></div>
+    <button class="more" id="more" hidden></button>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const NS='http://www.w3.org/2000/svg';
+const REG_ORDER=['서울','경기','인천','강원','충북','충남','대전','세종','전북','전남','광주','경북','경남','대구','울산','부산','제주'];
+const CLS={'음식점':'f','카페':'c','술집':'b'};
+let P=[],M=null,view=[],shown=50,sel=null,vb={x:0,y:0,w:1000,h:1073},full=null;
+const st={list:'all',q:'',reg:'',sgg:'',tv:'',sort:'new',hidev:false,onlyv:false,onlym:false};
+let notes=new Map(),DB=null,edit=null;const busy=new Set();
+const local=(()=>{const m=new Map();try{const n=JSON.parse(localStorage.getItem('myfood.notes')||'{}');for(const [k,v] of Object.entries(n))m.set(k,{memo:String(v.memo||''),visited:!!v.visited})}catch(e){}
+  try{for(const id of JSON.parse(localStorage.getItem('myfood.visited')||'[]')){const n=m.get(String(id))||{memo:''};n.visited=true;m.set(String(id),n)}}catch(e){}return m})();
+notes=new Map(local);
+const isV=id=>!!notes.get(id)?.visited,myMemo=id=>notes.get(id)?.memo||'';
+const saveLocal=()=>{try{localStorage.setItem('myfood.notes',JSON.stringify(Object.fromEntries(notes)))}catch(e){}};
+const status=t=>{$('nst').textContent=t};
+async function saveNote(id,patch){if(busy.has(id)){toast('저장 중이에요. 잠시만요');return false}
+  const prev=notes.get(id),cur=prev||{memo:'',visited:false};
+  const nx={memo:cur.memo||'',visited:!!cur.visited,...patch,updated:new Date().toISOString()};
+  const empty=!nx.memo&&!nx.visited;empty?notes.delete(id):notes.set(id,nx);
+  if(!DB){saveLocal();return true}
+  busy.add(id);try{const r=DB.doc('notes/'+id);if(empty)await r.delete();else await r.set(nx);return true}
+  catch(e){prev?notes.set(id,prev):notes.delete(id);const c=e&&e.code;toast(c==='invalid_argument'?'이 계정으로는 메모를 저장할 수 없어요':c==='quota_exceeded'?'저장 공간이 가득 찼어요':'저장하지 못했어요. 다시 시도해 주세요');return false}
+  finally{busy.delete(id)}}
+const refresh=()=>{filter({fit:false,keep:true})};
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1600)};
+const X=p=>(p.x-M.proj.lon0)*M.proj.k*M.proj.s, Y=p=>(M.proj.lat1-p.y)*M.proj.s;
+const links=p=>({nv:'https://map.naver.com/p/entry/place/'+encodeURIComponent(p.id),kk:'https://map.kakao.com/link/map/'+encodeURIComponent(p.n)+','+p.y+','+p.x,gg:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n+' '+p.a)});
+
+function setVB(){const s=$('svg');s.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);const r=$('map').getBoundingClientRect();const sc=Math.min(r.width/vb.w,r.height/vb.h)||1;const pr=Math.max(3.2,Math.min(6,r.width/170))/sc;for(const c of $('gpin').children)c.setAttribute('r',pr);$('gpin').setAttribute('stroke-width',pr*.35);$('ring').setAttribute('r',sel?pr*2.2:0);$('ring').setAttribute('stroke-width',pr*.5);$('gp').setAttribute('stroke-width',1/sc);const fs=13/sc;for(const t of $('gl').children)t.setAttribute('font-size',fs);$('gl').style.display=vb.w>520?'':'none'}
+function fit(list){const pts=list.length?list:P;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){const x=X(p),y=Y(p);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}let w=Math.max(x1-x0,24),h=Math.max(y1-y0,24);const cx=(x0+x1)/2,cy=(y0+y1)/2;const r=$('map').getBoundingClientRect();const a=(r.width||1)/(r.height||1);w*=1.18;h*=1.18;if(w/h<a)w=h*a;else h=w/a;vb={x:cx-w/2,y:cy-h/2,w,h};setVB()}
+function zoomAt(f,cx,cy){cx??=vb.x+vb.w/2;cy??=vb.y+vb.h/2;const w=Math.min(Math.max(vb.w*f,8),1600),h=w*vb.h/vb.w;vb={x:cx-(cx-vb.x)*w/vb.w,y:cy-(cy-vb.y)*h/vb.h,w,h};setVB()}
+
+function drawMap(){const gp=$('gp'),gl=$('gl');gp.innerHTML=Object.entries(M.paths).map(([k,d])=>`<path class="prov" data-r="${esc(k)}" d="${esc(d)}"/>`).join('');
+  gl.innerHTML='';for(const el of [...gp.children]){const b=el.getBBox();if(b.width<20&&el.dataset.r!=='세종')continue;const t=document.createElementNS(NS,'text');t.setAttribute('class','plab');t.setAttribute('x',b.x+b.width/2);t.setAttribute('y',b.y+b.height/2);t.textContent=el.dataset.r;gl.appendChild(t)}}
+function drawPins(){const g=$('gpin');g.innerHTML=view.map((p,i)=>`<circle class="pin ${CLS[p.c]||'f'}${isV(p.id)?' v':''}" data-i="${i}" cx="${X(p).toFixed(1)}" cy="${Y(p).toFixed(1)}"><title>${esc(p.n)}</title></circle>`).join('');for(const el of $('gp').children)el.classList.toggle('on',!!st.reg&&el.dataset.r===st.reg);setVB();placeRing()}
+function placeRing(){const r=$('ring');if(sel&&view.includes(sel)){r.setAttribute('cx',X(sel));r.setAttribute('cy',Y(sel))}else r.setAttribute('cx',-999)}
+
+function filter(o={}){if(!P.length)return;const q=st.q.trim().toLowerCase();view=P.filter(p=>(st.list==='all'||p.l===st.list)&&(!st.reg||p.r===st.reg)&&(!st.sgg||p.g===st.sgg)&&(!st.tv||(st.tv==='*'?p.tv.length:p.tv.includes(st.tv)))&&(!st.hidev||!isV(p.id))&&(!st.onlyv||isV(p.id))&&(!st.onlym||myMemo(p.id))&&(!q||(p.n+' '+p.a+' '+p.m+' '+myMemo(p.id)).toLowerCase().includes(q)));
+  const s=st.sort;view.sort(s==='name'?(a,b)=>a.n.localeCompare(b.n,'ko'):s==='old'?(a,b)=>a.t.localeCompare(b.t):(a,b)=>b.t.localeCompare(a.t));
+  $('cnt').textContent=view.length.toLocaleString();$('scope').textContent=[st.reg,st.sgg,st.tv==='*'?'방송 맛집':st.tv].filter(Boolean).join(' · ');
+  if(!o.keep)shown=50;renderList();drawPins();if(o.fit!==false)fit(view);if(sel&&!$('pop').hidden)pop(sel)}
+function editor(p,mm){const n=edit.text.length;return `<div class="editor"><textarea data-f="memo" maxlength="2000" aria-label="${esc(p.n)} 내 메모" placeholder="맛, 가격, 대표 메뉴, 주차, 같이 간 사람 등을 자유롭게 적어 두세요">${esc(edit.text)}</textarea><div class="acts"><button class="pri" data-act="save">저장</button><button data-act="cancel">취소</button>${mm?'<button data-act="del">메모 지우기</button>':''}<span class="dt" data-f="cnt">${n}/2000 · Ctrl+Enter 저장</span></div></div>`}
+function card(p){const L=links(p),v=isV(p.id),mm=myMemo(p.id),ed=edit&&edit.id===p.id;return `<article class="card${p===sel?' hl':''}" data-id="${esc(p.id)}"><div class="nm"><h3 data-act="go">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span>${p.tv.length?`<span class="tv">${esc(p.tv.join(' · '))}</span>`:''}</div>${p.m?`<p class="memo"><span class="lab">네이버 메모</span>${esc(p.m)}</p>`:''}<p class="ad">${esc(p.a)}</p>${ed?editor(p,mm):mm?`<div class="mynote" data-act="edit" title="눌러서 수정"><span class="lab">내 메모</span>${esc(mm)}</div>`:''}<div class="acts"${ed?' hidden':''}><button data-act="edit">${mm?'메모 수정':'메모 쓰기'}</button><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="copy">주소 복사</button><button class="vis" data-act="vis" aria-pressed="${v}">${v?'가봤어요 ✓':'가봤어요'}</button><span class="dt">${esc(p.t.replace(/-/g,'.'))} 저장</span></div></article>`}
+function renderList(){const l=$('list');l.innerHTML=view.length?view.slice(0,shown).map(card).join(''):'<p class="empty">조건에 맞는 곳이 없어요. 필터를 줄여 보세요.</p>';const m=$('more');m.hidden=view.length<=shown;m.textContent=`더 보기 (${(view.length-shown).toLocaleString()}곳 남음)`}
+function pop(p){const e=$('pop');if(!p){e.hidden=true;return}const L=links(p);e.innerHTML=`<button class="x" aria-label="닫기">×</button><div class="nm" style="padding-right:30px"><h3 style="font-size:17px;margin:0">${esc(p.n)}</h3><span class="tag ${CLS[p.c]||'f'}">${esc(p.c)}</span></div>${p.tv.length?`<p class="memo tv" style="margin:2px 0 0">${esc(p.tv.join(' · '))}</p>`:''}<p class="ad">${esc(p.a)}</p>${myMemo(p.id)?`<div class="mynote" style="max-height:5.4em;overflow:auto"><span class="lab">내 메모</span>${esc(myMemo(p.id))}</div>`:''}<div class="acts"><a class="nv" href="${esc(L.nv)}" target="_blank" rel="noopener">네이버</a><a href="${esc(L.kk)}" target="_blank" rel="noopener">카카오</a><a href="${esc(L.gg)}" target="_blank" rel="noopener">구글</a><button data-act="memo">${myMemo(p.id)?'메모 수정':'메모 쓰기'}</button><button data-act="tolist">목록에서 보기</button></div>`;e.hidden=false}
+function select(p,{center=false,scroll=false}={}){sel=p;placeRing();setVB();pop(p);
+  for(const c of document.querySelectorAll('.card.hl'))c.classList.remove('hl');
+  if(!p)return;if(center){const w=Math.min(vb.w,60),h=w*vb.h/vb.w;vb={x:X(p)-w/2,y:Y(p)-h/2,w,h};setVB()}
+  if(scroll){const i=view.indexOf(p);if(i>=shown){shown=i+10;renderList()}const c=document.querySelector(`.card[data-id="${CSS.escape(p.id)}"]`);if(c){c.classList.add('hl');c.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}}
+
+function fillSgg(){const s=$('sgg');if(!st.reg){s.innerHTML='<option value="">시군구 전체</option>';s.disabled=true;return}const c={};for(const p of P)if(p.r===st.reg&&p.g)c[p.g]=(c[p.g]||0)+1;s.disabled=false;s.innerHTML='<option value="">시군구 전체</option>'+Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<option value="${esc(k)}">${esc(k)} (${n})</option>`).join('')}
+function controls(){const n={all:P.length,'음식':0,'카페':0};for(const p of P)n[p.l]++;
+  $('seg').innerHTML=[['all','전체'],['음식','음식'],['카페','카페']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${st.list===k}">${t} ${n[k].toLocaleString()}</button>`).join('');
+  const rc={};for(const p of P)rc[p.r]=(rc[p.r]||0)+1;$('reg').innerHTML='<option value="">전국</option>'+REG_ORDER.filter(r=>rc[r]).map(r=>`<option value="${r}">${r} (${rc[r]})</option>`).join('');
+  const tc={};let any=0;for(const p of P){if(p.tv.length)any++;for(const t of p.tv)tc[t]=(tc[t]||0)+1}
+  const top=Object.entries(tc).filter(([,v])=>v>=3).sort((a,b)=>b[1]-a[1]);
+  $('chips').innerHTML=[['','전체',''],['*','방송 맛집',any],...top.map(([k,v])=>[k,k,v])].map(([k,t,v])=>`<button data-k="${esc(k)}" aria-pressed="${st.tv===k}">${esc(t)}${v!==''?`<small>${v}</small>`:''}</button>`).join('');
+  fillSgg()}
+
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.list=b.dataset.k;for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b);filter()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.tv=b.dataset.k;for(const x of $('chips').children)x.setAttribute('aria-pressed',x===b);filter()});
+$('q').addEventListener('input',e=>{st.q=e.target.value;clearTimeout(filter.h);filter.h=setTimeout(filter,180)});
+$('reg').addEventListener('change',e=>{st.reg=e.target.value;st.sgg='';fillSgg();filter()});
+$('sgg').addEventListener('change',e=>{st.sgg=e.target.value;filter()});
+$('sort').addEventListener('change',e=>{st.sort=e.target.value;filter()});
+$('hidev').addEventListener('change',e=>{st.hidev=e.target.checked;if(st.hidev){st.onlyv=false;$('onlyv').checked=false}filter()});
+$('onlyv').addEventListener('change',e=>{st.onlyv=e.target.checked;if(st.onlyv){st.hidev=false;$('hidev').checked=false}filter()});
+$('more').addEventListener('click',()=>{shown+=50;renderList()});
+$('list').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const p=P.find(x=>x.id===b.closest('.card').dataset.id);if(!p)return;const a=b.dataset.act;
+  if(a==='go'){select(p,{center:true});if(innerWidth<=900)$('map').scrollIntoView({block:'start',behavior:'smooth'})}
+  else if(a==='copy'){try{await navigator.clipboard.writeText(p.a);toast('주소를 복사했어요')}catch(err){toast('복사가 막혀 있어요: '+p.a)}}
+  else if(a==='vis'){const v=!isV(p.id);const pr=saveNote(p.id,{visited:v});refresh();if(await pr)toast(v?'가본 곳으로 표시했어요':'표시를 지웠어요');else refresh()}
+  else if(a==='edit')openEditor(p);
+  else if(a==='cancel'){edit=null;refresh()}
+  else if(a==='save'||a==='del'){const text=a==='del'?'':edit&&edit.id===p.id?edit.text.trim():myMemo(p.id);if(a==='save'&&text===myMemo(p.id)){edit=null;refresh();return}
+    b.disabled=true;const keep=edit;const pr=saveNote(p.id,{memo:text});edit=null;refresh();if(await pr)toast(a==='del'?'메모를 지웠어요':'메모를 저장했어요');else{edit=keep;refresh()}}});
+function openEditor(p){edit={id:p.id,text:myMemo(p.id)};const i=view.indexOf(p);if(i>=shown)shown=i+10;renderList();const c=document.querySelector(`.card[data-id="${CSS.escape(p.id)}"]`);const t=c&&c.querySelector('textarea');if(t){c.scrollIntoView({block:'center'});t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
+$('list').addEventListener('input',e=>{const t=e.target;if(t.dataset.f!=='memo'||!edit)return;edit.text=t.value;const c=t.closest('.editor').querySelector('[data-f=cnt]');if(c)c.textContent=`${t.value.length}/2000 · Ctrl+Enter 저장`});
+$('list').addEventListener('keydown',e=>{const t=e.target;if(t.dataset.f!=='memo')return;if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();t.closest('.editor').querySelector('[data-act=save]').click()}else if(e.key==='Escape'){edit=null;refresh()}});
+$('onlym').addEventListener('change',e=>{st.onlym=e.target.checked;filter()});
+$('pop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('x'))select(null);else if(b.dataset.act==='tolist')select(sel,{scroll:true});else if(b.dataset.act==='memo'&&sel){if(!view.includes(sel))return;const c=sel;select(c,{scroll:true});openEditor(c);const k=document.querySelector(`.card[data-id="${CSS.escape(c.id)}"]`);if(k)k.classList.add('hl')}});
+$('zi').onclick=()=>zoomAt(.6);$('zo').onclick=()=>zoomAt(1/.6);$('zf').onclick=()=>fit(view);
+
+{const s=$('svg');let drag=null,moved=false;
+  const toSvg=(cx,cy)=>{const r=s.getBoundingClientRect(),sc=Math.min(r.width/vb.w,r.height/vb.h),ox=(r.width-vb.w*sc)/2,oy=(r.height-vb.h*sc)/2;return[vb.x+(cx-r.left-ox)/sc,vb.y+(cy-r.top-oy)/sc,sc]};
+  const ptrs=new Map();let pinch=null;
+  s.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);s.setPointerCapture(e.pointerId);moved=false;
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),w:vb.w};drag=null}else{drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y};s.classList.add('drag')}});
+  s.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const [cx,cy]=toSvg((a[0]+b[0])/2,(a[1]+b[1])/2);zoomAt(pinch.w*pinch.d/d/vb.w,cx,cy);moved=true;return}
+    if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;const sc=toSvg(0,0)[2];vb.x=drag.vx-dx/sc;vb.y=drag.vy-dy/sc;setVB()});
+  const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size){s.classList.remove('drag');
+    if(!moved&&drag){const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.classList.contains('pin'))select(view[+t.dataset.i],{scroll:innerWidth>900});else if(t&&t.classList.contains('prov')&&!st.reg){$('reg').value=t.dataset.r;$('reg').dispatchEvent(new Event('change'))}}
+    drag=null}};
+  s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up);
+  s.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=toSvg(e.clientX,e.clientY);zoomAt(e.deltaY>0?1.2:1/1.2,cx,cy)},{passive:false});
+  const ro=new ResizeObserver(()=>{if(full)setVB()});ro.observe($('map'))}
+
+function start(p,m){P=p;M=m;full=true;
+  const nf=P.filter(x=>x.l==='음식').length,nc=P.length-nf;const last=P.reduce((a,b)=>a.t>b.t?a:b).t;
+  $('sub').textContent=`네이버지도 즐겨찾기 · 음식 ${nf.toLocaleString()}곳 · 카페 ${nc}곳 · 마지막 저장 ${last.replace(/-/g,'.')}`;
+  $('gate').hidden=true;drawMap();controls();filter()}
+const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),tob64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const encP=fetch('data.enc.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
+async function derive(pw){const E=await encP;const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(E.salt),iterations:E.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt'])}
+async function openWith(key){const E=await encP;const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(E.iv)},key,b64(E.ct));const d=JSON.parse(new TextDecoder().decode(pt));start(d.places,d.map)}
+const KS='myfood.key';const getK=()=>{try{return localStorage.getItem(KS)||sessionStorage.getItem(KS)}catch(e){return null}};
+const forgetK=()=>{try{localStorage.removeItem(KS);sessionStorage.removeItem(KS)}catch(e){}};
+$('gf').addEventListener('submit',async e=>{e.preventDefault();const b=$('gb');b.disabled=true;b.textContent='여는 중…';$('gerr').textContent='';
+  try{const k=await derive($('pw').value);await openWith(k);const raw=tob64(await crypto.subtle.exportKey('raw',k));try{($('rem').checked?localStorage:sessionStorage).setItem(KS,raw)}catch(e){} $('pw').value=''}
+  catch(err){$('gerr').textContent=err===0?'데이터 파일을 불러오지 못했어요. 새로고침해 주세요.':'비밀번호가 맞지 않아요.';$('pw').select()}
+  finally{b.disabled=false;b.textContent='열기'}});
+$('lock').addEventListener('click',()=>{forgetK();location.reload()});
+(async()=>{const r=getK();if(!r){$('pw').focus();return}try{const k=await crypto.subtle.importKey('raw',b64(r),'AES-GCM',true,['decrypt']);await openWith(k)}catch(e){forgetK();$('pw').focus()}})();
+$('bkx').addEventListener('click',()=>{const o={app:'my-food-map',exported:new Date().toISOString(),notes:Object.fromEntries(notes)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='내맛집_메모백업_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();toast(`메모 ${notes.size}건을 백업했어요`)});
+$('bki').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());const n=o&&o.notes;if(!n||typeof n!=='object')throw 0;let c=0;for(const [id,v] of Object.entries(n)){if(!/^[0-9A-Za-z_-]{1,40}$/.test(id)||!v)continue;const memo=String(v.memo||'').slice(0,2000),vis=!!v.visited;if(!memo&&!vis)continue;notes.set(id,{memo,visited:vis,updated:String(v.updated||'')});c++}saveLocal();refresh();toast(`메모 ${c}건을 불러왔어요`)}catch(err){toast('백업 파일을 읽지 못했어요')}});
+
+status('메모는 이 기기의 브라우저에 저장돼요. 다른 기기로 옮길 때는 백업 파일을 쓰세요.');
+}
+</script>
+</body>
+</html>
