@@ -1,7 +1,7 @@
 // 내 맛집 지도 — 오프라인용 서비스 워커
 // 앱 파일과 암호화된 데이터는 "네트워크 먼저, 안 되면 저장본" 방식이라
 // 인터넷이 될 때는 항상 최신본을 받고, 안 될 때는 마지막으로 받은 것을 씁니다.
-const VERSION = 'v6-2026-11-29';
+const VERSION = 'v7-2026-11-29';
 const APP = 'myfood-app-' + VERSION;
 const FONTS = 'myfood-fonts';
 const CORE = [
