@@ -3,7 +3,7 @@
   "short_name": "내 맛집",
   "description": "네이버지도 즐겨찾기로 만든 개인용 맛집 지도",
   "lang": "ko",
-  "id": "./",
+  "id": "/my-food-map/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
